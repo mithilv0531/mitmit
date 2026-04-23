@@ -1,0 +1,195 @@
+1- flutter login 
+2-Go to the Firebase Console.
+
+Click Add Project and give it a name (e.g., "MySimpleApp").
+
+Phase 2: Prepare Your Tools
+Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and run these three commands to set up the "bridge" between Flutter and Firebase:
+
+1-/// npm install -g firebase-tools///
+
+2-/// dart pub global activate flutterfire_cli
+
+3-////flutter pub add firebase_core
+
+4-///flutterfire configure
+
+5-//flutter pub add cloud_firestore
+
+
+6//// change rule firebase
+///////////////////////////////////////////////////
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}
+
+/////////////////////////////////////////////////////
+
+
+MAIN CODE 
+/////////////////////////////////////////////////
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  runApp(const PetCareApp());
+}
+
+class PetCareApp extends StatelessWidget {
+  const PetCareApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
+      home: const TaskScreen(),
+    );
+  }
+}
+
+class TaskScreen extends StatefulWidget {
+  const TaskScreen({super.key});
+
+  @override
+  State<TaskScreen> createState() => _TaskScreenState();
+}
+
+class _TaskScreenState extends State<TaskScreen> {
+  final TextEditingController _taskController = TextEditingController();
+  bool _isLoading = false;
+
+  // Function to save task to Firebase
+  Future<void> _saveTask() async {
+    if (_taskController.text.isEmpty) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      await FirebaseFirestore.instance.collection('tasks').add({
+        'taskName': _taskController.text,
+        'status': 'Pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      _taskController.clear();
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          "Pet Care Tasks",
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        centerTitle: true,
+      ),
+      body: Column(
+        children: [
+          // Input Section
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _taskController,
+                    decoration: InputDecoration(
+                      hintText: "Add a new task (e.g. Feed the cat)",
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      filled: true,
+                      fillColor: Colors.grey[100],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                IconButton.filled(
+                  onPressed: _isLoading ? null : _saveTask,
+                  icon: _isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Icon(Icons.add),
+                ),
+              ],
+            ),
+          ),
+
+          // List Section (Real-time)
+          Expanded(
+            child: StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('tasks')
+                  .orderBy('createdAt', descending: true)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError)
+                  return const Center(child: Text("Error loading data"));
+                if (!snapshot.hasData)
+                  return const Center(child: CircularProgressIndicator());
+
+                return ListView.builder(
+                  itemCount: snapshot.data!.docs.length,
+                  itemBuilder: (context, index) {
+                    var doc = snapshot.data!.docs[index];
+                    return Card(
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      elevation: 0,
+                      color: Colors.indigo[50],
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: ListTile(
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.pets, size: 18),
+                        ),
+                        title: Text(
+                          doc['taskName'],
+                          style: const TextStyle(fontWeight: FontWeight.w500),
+                        ),
+                        subtitle: Text("Status: ${doc['status']}"),
+                        trailing: IconButton(
+                          icon: const Icon(
+                            Icons.check_circle_outline,
+                            color: Colors.green,
+                          ),
+                          onPressed: () =>
+                              doc.reference.delete(), // Tap to complete/delete
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+//////////////////////////////////////////////////////////////////////////////////////////
