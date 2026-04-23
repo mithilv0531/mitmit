@@ -16,6 +16,27 @@ Open your terminal (Command Prompt, PowerShell, or VS Code Terminal) and run the
 
 5-//flutter pub add cloud_firestore
 
+/////////IMP//////////////////////////////////////////////////////////////////////////////////
+
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart'; // This is the file the CLI generated
+
+void main() async {
+  // 1. Ensure Flutter is ready
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // 2. Initialize Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  runApp(const MyApp());
+}
+
+///////////////////IMP///////////////////////////////////////////////////////////////////////////////////
+
+
 
 6//// change rule firebase
 ///////////////////////////////////////////////////
